@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="204" viewBox="0 0 780 204" font-family="monospace" font-size="16" fill="#fff5eb">
+<rect width="780" height="204" rx="14" fill="#110d11"/>
+<rect x="495" y="22" width="258" height="161" rx="10" fill="#5c1228"/>
+<path stroke="#7c3c50" d="M28 62H740M28 102H740M28 142H740"/>
+<text x="32" y="47">mm/h</text>
+<g text-anchor="middle">
+<text x="213" y="47">14:00:00</text><text x="327" y="47">00:30</text><text x="440" y="47">01:00</text><text x="557" y="47">01:30</text><text x="685" y="47">02:00</text>
+<text x="213" y="90">0</text><text x="327" y="90">0</text><text x="440" y="90">0</text><text x="557" y="90">1.20</text><text x="685" y="90">1.20</text>
+<text x="213" y="130">0</text><text x="327" y="130">0</text><text x="440" y="130">0</text><text x="557" y="130">1.10</text><text x="685" y="130">1.10</text>
+<text x="213" y="170">0</text><text x="327" y="170" font-weight="bold" fill="#ff4777">12.70</text><text x="440" y="170">0</text><text x="557" y="170">1.27</text><text x="685" y="170">1.27</text>
+</g><text x="32" y="90">Pit</text><text x="32" y="130">East</text><text x="32" y="170">Hill</text>
+</svg>
