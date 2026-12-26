@@ -1,0 +1,31 @@
+name: Rainfall replay
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v
+      - uses: actions/checkout@v4
+        with:
+          repository: YukiShinobi/Race-strategy-simulator
+          ref: ea7d6b0e334c957f8125bf3b5208515f98bfde4e
+          path: local-data/sim
+          persist-credentials: false
+      - run: python3 check_simulator.py local-data/sim -v
+      - name: Check offline use and scenario download
+        run: |
+          common=(race-receipts.csv race-calls.csv --stations pit east hill --reserve 10)
+          python3 pit_review.py "${common[@]}" --html local-data/weather.html > /dev/null
+          python3 pit_review.py "${common[@]}" --simulator local-data/sim --html local-data/review.html > /dev/null
+          python3 pit_review.py "${common[@]}" --simulator local-data/sim --age 0 --html local-data/blocked.html > /dev/null
+          npm install --ignore-scripts --no-save --package-lock=false playwright@1.62.1
+          CHROME_PATH=/usr/bin/google-chrome node check_browser.cjs

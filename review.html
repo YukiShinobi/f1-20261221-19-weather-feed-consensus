@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Rain at pit entry · Receipt replay</title>
+<style>
+:root{color-scheme:dark;--ink:#100d10;--paper:#fff7ef;--wine:#50112b;--rose:#ff477c;--soft:#ddc8cf;--rule:#49313c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1050px;margin:auto;padding:26px clamp(16px,4vw,48px) 56px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-top:4px solid var(--rose);padding-top:12px}
+header,small,label,th{font:bold 12px/1.6 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+h1{font-size:clamp(36px,6vw,66px);letter-spacing:-.05em;line-height:1.05;margin:30px 0 12px}
+h2{font-size:21px;letter-spacing:-.02em;margin:0}
+p{color:var(--soft);margin:8px 0 16px;max-width:76ch}
+section,details{border-top:1px solid var(--rule);padding:20px 0}
+button,select{font:inherit;cursor:pointer;background:#241821;border:1px solid var(--rule);border-radius:5px;color:inherit;padding:9px;min-height:44px;max-width:100%}
+button:hover,select:hover{border-color:var(--rose)}
+:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
+button[aria-pressed=true]{background:var(--wine);border-color:var(--rose);box-shadow:inset 0 -3px var(--rose)}
+.controls,.stats{display:grid;grid-template-columns:2fr 1fr;align-items:end;gap:20px}
+.controls label{display:block;margin-bottom:8px}
+input{width:100%;margin:0;accent-color:var(--rose);height:30px;cursor:pointer}
+select{width:100%}
+output,.accent{color:#ff7099}
+#bands,#laps{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0}
+#bands button{flex:1 1 102px;line-height:1.4}
+#bands span,#laps span{font-size:13px;display:block}
+.stats{grid-template-columns:repeat(3,1fr);align-items:start;padding:14px 0;gap:12px}
+.stats strong{display:block;font-size:clamp(22px,3vw,34px);font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+#laps button{flex:1 0 60px;padding:8px 3px}
+#laps .changed{color:#ff93b2;border-top-color:var(--rose)}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid var(--rule);padding:10px 12px 10px 0;white-space:nowrap}
+td{font-size:14px}
+summary{cursor:pointer;font-weight:bold}
+code{display:block;font-size:13px;color:var(--soft)}
+#effect{font-size:17px;color:var(--paper)}
+#export{background:var(--paper);color:var(--ink);font-weight:600}
+@media(max-width:580px){.controls{grid-template-columns:1fr;gap:8px}.stats{grid-template-columns:1fr 1fr}.stats div:last-child{grid-column:1/-1}header{font-size:11px}.row>*{max-width:100%}}
+</style>
+<main>
+<header><span>Strategy engineering / Rainfall</span><span id="scope"></span></header>
+<h1>Rain at pit entry</h1>
+<p>How much can a late gauge change the call? Freeze the measurement time, vary the delivery allowance and compare each vote with the final record.</p>
+<section>
+<div class="controls">
+<div><label for="wait">Wait for receipts &nbsp; <output id="seconds" for="wait"></output></label><input id="wait" type="range" min="0" value="0"></div>
+<div><label for="outage">Station outage</label><select id="outage"></select></div>
+</div>
+<div id="bands" aria-label="Wait intervals"></div>
+<p id="match"></p>
+<div aria-live="polite">
+<div class="stats">
+<div><small>First wet vote</small><strong id="signal"></strong></div>
+<div><small>Best stop laps</small><strong id="stops"></strong></div>
+<div><small>Time vs final signal</small><strong class="accent" id="delta"></strong></div>
+</div>
+<div id="effect"></div>
+</div>
+</section>
+<section>
+<div class="row"><h2>Checkpoint evidence</h2><small id="quality"></small></div>
+<p>Choose a lap to see its votes. An asterisk marks disagreement with the full record.</p>
+<div id="laps"></div>
+<div class="row"><strong id="focus"></strong><small id="clock"></small></div>
+<p id="support"></p>
+<div class="scroll" tabindex="0" aria-label="Station evidence in UTC">
+<table><thead><tr><th>Station</th><th>Vote</th><th>mm/h</th><th>Observed UTC</th><th>Received UTC</th><th>Rev</th><th>Final vote</th><th>Final available</th></tr></thead><tbody id="gauges"></tbody></table>
+</div>
+<p id="policy"></p>
+</section>
+<section id="model" hidden>
+<div class="row"><h2>What the stop costs</h2><button id="export">Save scenario JSON</button></div>
+<p id="cost"></p>
+<div class="scroll" tabindex="0" aria-label="Lap costs">
+<table><thead><tr><th>Lap</th><th>Track</th><th>Stop allowed</th><th>Tyre</th><th>Pace (s)</th><th>Pit (s)</th><th>Total (s)</th></tr></thead><tbody id="ledger"></tbody></table>
+</div>
+<p>The first wet vote releases a hold on stops. The solver knows the final weather and can wait longer. Its result is an optimistic model of opportunity cost. The public demo runs a separate scenario.</p>
+</section>
+<details><summary>Source fingerprints and assumptions</summary>
+<p>Local replay only. The bundled fixtures are synthetic. The final record includes late revisions and may itself be wrong. A station outage removes its live vote without shrinking the required majority or changing the reference race.</p>
+<code id="sources"></code>
+</details>
+</main>
+<script id="data" type="application/json">/*REPORT*/</script>
+<script>
+"use strict";
+const D=JSON.parse(document.getElementById("data").textContent);
+const el=id=>document.getElementById(id);
+const set=(id,s)=>el(id).textContent=s;
+const policy=D.policy, model=D.strategy, points=D.checkpoints;
+const seconds=ms=>(ms/1000).toFixed(3);
+const delta=ms=>(ms>0?"+":"")+seconds(ms)+" s";
+const stamp=s=>s?s.slice(11,19):"—";
+const clock=(s,p)=>s&&s.slice(0,10)!==p.at.slice(0,10)?s.slice(0,10)+" "+stamp(s):stamp(s);
+const orNone=s=>s==null?"none":s+" s";
+let index=D.cases[0].bands[0].changed[0]??0;
+el("wait").max=policy.reserve_s;
+D.cases.forEach((c,i)=>el("outage").add(new Option(c.offline===null?"All connected":"Without "+c.offline,i)));
+set("scope",points.length+" checkpoints / local replay");
+set("policy","At least "+policy.quorum+" of "+policy.stations.length+" gauges must agree. Wet starts at "+policy.wet_mm_h+" mm/h. Readings expire after "+policy.max_age_s+" s at measurement cutoff.");
+set("sources","SHA-256 · receipts "+D.receipts_sha256+" · schedule "+D.schedule_sha256+
+  (model?" · scenario "+model.scenario_sha256+" · engine "+model.engine_sha256:""));
+function row(id,values){
+  const tr=el(id).insertRow();
+  values.forEach(v=>tr.insertCell().textContent=v??"—");
+}
+function buttons(id,items,choose){
+  const container=el(id);
+  const restore=container.contains(document.activeElement)?Array.from(container.children).indexOf(document.activeElement):-1;
+  container.replaceChildren();
+  items.forEach(([title,sub,active,changed],i)=>{
+    const button=document.createElement("button");
+    button.textContent=title;
+    const span=document.createElement("span");
+    span.textContent=sub;
+    button.append(span);
+    button.setAttribute("aria-pressed",String(active));
+    button.classList.toggle("changed",Boolean(changed));
+    button.onclick=()=>{choose(i);render()};
+    container.append(button);
+  });
+  if(restore>=0)container.children[restore]?.focus({preventScroll:true});
+}
+function render(){
+  const wait=Number(el("wait").value), c=D.cases[el("outage").value];
+  const b=c.bands.find(x=>x.from_s<=wait&&wait<=x.to_s), p=points[index];
+  set("seconds",wait+" s");
+  buttons("bands",c.bands.map(x=>[
+    (x.from_s===x.to_s?x.from_s:x.from_s+"–"+x.to_s)+" s",
+    x.first_wet_lap?"Wet on L"+x.first_wet_lap:"No wet vote",x===b
+  ]),i=>el("wait").value=c.bands[i].from_s);
+  set("match","First complete match: "+orNone(c.first_match_s)+". Match through the end of the reserve: "+orNone(c.sustained_match_s)+".");
+  set("signal",b.first_wet_lap?"Lap "+b.first_wet_lap:"None");
+  set("quality",b.reversed.length+" opposite / "+b.unresolved.length+" unresolved");
+  buttons("laps",points.map((x,i)=>["L"+x.lap,b.states[i]+(x.state!==b.states[i]?" *":""),i===index,x.state!==b.states[i]]),i=>index=i);
+  set("focus","Lap "+p.lap+" · "+b.states[index]+" now / "+p.state+" final");
+  set("clock",p.at.slice(0,10)+" · "+stamp(p.at)+" UTC");
+  const proof=c.support_s[index];
+  set("support",proof==null?"No majority of final readings is possible with these stations.":
+    (proof<=wait?"Final majority available":"Final majority still pending")+" · "+proof+" s after cutoff"+
+    (proof>policy.reserve_s?" (outside reserve).":"."));
+  el("gauges").replaceChildren();
+  for(const name of policy.stations){
+    const track=p.stations[name];
+    const v=track.steps.filter(x=>x.wait_s<=wait).at(-1);
+    row("gauges",name===c.offline?[name,"offline",null,null,null,null,track.final.vote,orNone(track.final.available_s)]:
+      [name,v.vote,v.mm_h,clock(v.observed_at,p),clock(v.received_at,p),v.revision,track.final.vote,orNone(track.final.available_s)]);
+  }
+  const outcome=model?.outcomes?.[b.first_wet_lap||0], plan=outcome?.plan, diff=outcome?.vs_final_gate;
+  set("stops",plan?(plan.stops.join(", ")||"Stay out"):"—");
+  set("delta",diff?delta(diff.total_ms):"—");
+  el("model").hidden=!outcome;
+  el("ledger").replaceChildren();
+  if(!outcome){
+    set("effect",model?.blocked||"Weather only. Add the simulator to measure pit opportunities.");
+    return;
+  }
+  const config=outcome.scenario;
+  el("export").onclick=()=>{
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(config,null,2)],{type:"application/json"}));
+    link.download="pit-window-"+wait+"s.json";link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
+  set("effect",plan?plan.compounds.join(" → ")+" · "+seconds(plan.total_ms)+" s total · "+delta(outcome.loss_ms)+" vs unrestricted optimum.":"No feasible plan under this hold.");
+  set("cost",diff?"Against the final signal: "+delta(diff.pace_ms)+" on track and "+delta(diff.pit_ms)+" in pit charges.":"No paired comparison. Check tyre life and available pit windows.");
+  for(const lap of plan?.ledger||[]){
+    const open=config.pit_windows.some(([a,z])=>a<=lap.lap&&lap.lap<=z);
+    row("ledger",[lap.lap,(lap.safety_car?"SC · ":"")+(lap.wet?"Wet":"Dry"),
+      plan.stops.includes(lap.lap)?"Stopped":open?"Yes":"No",lap.compound,
+      seconds(lap.pace_ms),seconds(lap.pit_ms),seconds(lap.cumulative_ms)]);
+  }
+}
+el("wait").oninput=render;
+el("outage").onchange=render;
+render();
+</script>
+</html>
