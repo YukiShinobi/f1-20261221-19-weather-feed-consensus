@@ -30,18 +30,22 @@ def utc(value):
     return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
 
 
+def observation(name, stamp, rate, unit, stations):
+    if name not in stations or unit not in ("mm/h", "in/h"):
+        raise ValueError(f"unknown station or rate unit at {stamp}")
+    if rate and not re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,6})?", rate):
+        raise ValueError(f"invalid rate at {name} {stamp}")
+    scale = Decimal("25.4") if unit == "in/h" else 1
+    return utc(stamp), Decimal(rate) * scale if rate else None
+
+
 def feeds(data, stations):
     readings = {name: {} for name in stations}
     for name, stamp, rate, unit in table(data, "station observed_at rate unit"):
-        if name not in readings or unit not in ("mm/h", "in/h"):
-            raise ValueError(f"unknown station or rate unit at {stamp}")
-        instant = utc(stamp)
+        instant, value = observation(name, stamp, rate, unit, readings)
         if instant in readings[name]:
             raise ValueError(f"duplicate observation at {name} {stamp}")
-        if rate and not re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,6})?", rate):
-            raise ValueError(f"invalid rate at {name} {stamp}")
-        scale = Decimal("25.4") if unit == "in/h" else 1
-        readings[name][instant] = Decimal(rate) * scale if rate else None
+        readings[name][instant] = value
     return {k: sorted(v.items(), reverse=True) for k, v in readings.items()}
 
 
@@ -59,12 +63,18 @@ def checkpoints(data):
         raise ValueError("empty checkpoint schedule")
 
 
+def consensus(wet, dry, quorum):
+    if wet + dry < quorum:
+        return "unknown"
+    return "wet" if wet >= quorum else "dry" if dry >= quorum else "split"
+
+
 def compare(values, quorum, threshold, tolerance):
     if len(values) < quorum:
         return "unknown", None, []
     centre = median(values.values())
     wet = sum(x >= threshold for x in values.values())
-    state = "wet" if wet >= quorum else "dry" if len(values) - wet >= quorum else "split"
+    state = consensus(wet, len(values) - wet, quorum)
     # Require a compact group of peers. A two-way split cannot identify a culprit.
     suspects = [name for name, x in values.items() if abs(x - centre) > tolerance]
     if len(suspects) != 1:
@@ -127,7 +137,7 @@ def lap_summary(frames):
             "scenario": None if uncertain else {"laps": max(grouped), "wet": wet}}
 
 
-def report(data, schedule, stations, age=60, threshold="0.2", tolerance="2"):
+def validate_policy(stations, age, threshold, tolerance="2"):
     if (not 3 <= len(stations) <= 32 or len(set(stations)) != len(stations)
             or any(not re.fullmatch("[A-Za-z0-9_-]{1,32}", s) for s in stations)):
         raise ValueError("supply 3–32 distinct station IDs")
@@ -136,7 +146,11 @@ def report(data, schedule, stations, age=60, threshold="0.2", tolerance="2"):
     for value in (threshold, tolerance):
         if not re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,6})?", value) or Decimal(value) <= 0:
             raise ValueError("expected positive mm/h limits with up to six decimal places")
-    quorum = len(stations) // 2 + 1
+    return len(stations) // 2 + 1
+
+
+def report(data, schedule, stations, age=60, threshold="0.2", tolerance="2"):
+    quorum = validate_policy(stations, age, threshold, tolerance)
     pending = feeds(data, stations)
     latest, frames = {}, []
     health = {name: Counter() for name in stations}
