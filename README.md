@@ -1,3 +1,5 @@
+> **Portfolio review — 28 December 2026:** The review keeps measurement and receipt times apart. Its lap 6 vote changes dry → wet → dry → wet, and a stable majority of final versions is only present after seven seconds. Replay late corrections before interpreting an apparent weather crossover. Implementation review: [#1](https://github.com/YukiShinobi/f1-20261221-19-weather-feed-consensus/pull/1). GitHub Actions passed for the reviewed heads at the time of this documentation update. Review changes are not part of the default branch until integrated.
+
 # Circuit rainfall consensus
 
 At 14:00:30 the hill station reports **12.7 mm/h**. The other two still read zero. Half a minute later the hill gauge returns to zero. Rain reaches a majority of stations on lap 2.
